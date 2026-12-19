@@ -24,13 +24,14 @@
     <a href="#/lo-trinh" data-r="lo-trinh" data-en="Study plan">Lộ trình</a>
     <a href="#/ky-thi" data-r="ky-thi" data-en="About the exam">Về kỳ thi</a>
   </nav>
+  <a class="acct" id="acct" href="#/tai-khoan" data-r="tai-khoan" data-en="Log in" hidden>Đăng nhập</a>
   <div class="lang" role="group" aria-label="Ngôn ngữ" data-en-label="Language"><button type="button" data-l="vi" lang="vi" title="Tiếng Việt"><span aria-hidden="true">VI</span><span class="vh">Tiếng Việt</span></button><button type="button" data-l="en" lang="en" title="English"><span aria-hidden="true">EN</span><span class="vh">English</span></button></div>
   <button class="theme" id="theme" type="button" aria-label="Đổi nền sáng hoặc tối" data-en-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg></button>
 </header>
 <main id="main" tabindex="-1"><p class="wrap">Đang tải…</p></main>
 <footer class="foot"><div class="wrap">
   <p data-en="Dấu Vết wrote this content itself, following the topic names in the CISA outline. These are not real exam questions and do not replace official materials. This site is not affiliated with ISACA. CISA is a trademark of ISACA.">Nội dung do Dấu Vết tự biên soạn theo tên mục trong đề cương CISA, không phải câu hỏi thật và không thay thế tài liệu chính thức. Trang không liên kết với ISACA. CISA là nhãn hiệu của ISACA.</p>
-  <p><span data-en="Your progress is kept in this browser.">Tiến độ được lưu trong trình duyệt này.</span> <a href="#/lo-trinh/sao-luu" data-en="Back it up or move to another device">Sao lưu hoặc chuyển sang máy khác</a></p>
+  <p><span id="pg" data-en="Your progress is kept in this browser.">Tiến độ được lưu trong trình duyệt này.</span> <a href="#/lo-trinh/sao-luu" data-en="Back it up or erase it">Sao lưu hoặc xóa tiến độ</a></p>
 </div></footer>
 <dialog id="dlg"><p id="dlg-t"></p><div class="row"><button class="btn" id="dlg-ok" type="button"></button><button class="btn ghost" id="dlg-no" type="button" data-en="Go back">Quay lại</button></div></dialog>
 <script src="data/d1.js"></script>
@@ -44,5 +45,7 @@
 <script src="data/en4.js"></script>
 <script src="data/en5.js"></script>
 <script src="app.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<script src="cloud.js"></script>
 </body>
 </html>

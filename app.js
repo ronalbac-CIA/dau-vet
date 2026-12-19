@@ -27,10 +27,14 @@ function clean(o) {
   const obj = k => (o && typeof o[k] === 'object' && o[k] && !Array.isArray(o[k]) ? o[k] : {});
   return { read: obj('read'), ans: obj('ans'), cards: obj('cards'), mocks: Array.isArray(o?.mocks) ? o.mocks.filter(okMock) : [], exam: /^\d{4}-\d\d-\d\d$/.test(o?.exam) ? o.exam : '', run: okRun(o?.run) ? o.run : null, theme: ['light', 'dark'].includes(o?.theme) ? o.theme : '', lang: o?.lang === 'en' ? 'en' : 'vi' };
 }
-let S; try { S = clean(JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { S = clean({}); }
+// SY = { owner, rev, base }: lần đồng bộ gần nhất với tài khoản, luôn ghi cùng lúc với S để hai thứ không lệch nhau. ME: người đang đăng nhập (cloud.js đặt).
+let S, SY = null, ME = null;
+function load() { let o = {}; try { o = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {} S = clean(o); SY = typeof o.sync?.owner === 'string' ? { owner: o.sync.owner, rev: +o.sync.rev || 0, base: String(o.sync.base || '') } : null; }
+load();
 let warned = false;
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { if (!warned) { warned = true; ask(L('Trình duyệt không cho lưu tiến độ. Kiểm tra chế độ ẩn danh hoặc dung lượng lưu trữ.', 'The browser will not save your progress. Check private browsing mode or storage space.'), L('Đã hiểu', 'Got it')); } } };
-const record = (id, ok) => { const a = S.ans[id] || { n: 0, r: 0 }; a.n++; if (ok) a.r++; a.ok = ok; S.ans[id] = a; };
+// save(true): chỉ lưu trong trình duyệt, không báo đồng bộ (dùng cho đồng hồ thi và cho cloud.js).
+const save = local => { if (local !== true) window.cloudPush?.(); try { localStorage.setItem(KEY, JSON.stringify(SY ? { ...S, sync: SY } : S)); } catch { if (!warned) { warned = true; ask(L('Trình duyệt không cho lưu tiến độ. Kiểm tra chế độ ẩn danh hoặc dung lượng lưu trữ.', 'The browser will not save your progress. Check private browsing mode or storage space.'), L('Đã hiểu', 'Got it')); } } };
+const record = (id, ok) => { const a = S.ans[id] || { n: 0, r: 0 }; a.n++; if (ok) a.r++; a.ok = ok; a.t = Date.now(); S.ans[id] = a; };
 
 /* ---------- số liệu ---------- */
 const right = t => [0, 1, 2].filter(i => S.ans[`${t.id}.${i}`]?.ok).length;
@@ -232,7 +236,7 @@ function exam() {
   const tk = () => {
     const t = performance.now(); R.left = Math.max(0, R.left - Math.min(120, (t - t0) / 1000)); t0 = t;
     $('#ck').textContent = clock(R.left); $('#ck').classList.toggle('low', R.left < 600);
-    if (++n % 5 === 0) save();
+    if (++n % 5 === 0) save(true);
     if (R.left <= 0) finish(R);
   };
   timer = setInterval(tk, 1000); draw(); tk();
@@ -306,16 +310,16 @@ function plan(sec) {
   page(L('Lộ trình', 'Study plan'), `<h1>${L('Lộ trình', 'Study plan')}</h1><p class="lead">${dl > 0 ? L(`Còn ${dl} ngày tới ngày thi.`, `${pl(dl, 'day')} until the exam.`) : L('Chưa có ngày thi phía trước, nên lộ trình tạm tính 12 tuần.', 'No upcoming exam date, so the plan assumes 12 weeks.')} ${todo.length ? L(`${todo.length} bài chưa học được chia đều cho các tuần, và tự chia lại mỗi khi bạn học xong một bài.`, `Your ${pl(todo.length, 'remaining lesson')} ${todo.length === 1 ? 'is' : 'are'} spread across the weeks, and the plan adjusts each time you finish one.`) : L('Bạn đã học hết bài, thời gian còn lại dành cho ôn và thi thử.', 'You have studied every lesson, so the remaining time is for review and mock exams.')}</p>
     <p><label for="exam">${L('Ngày thi', 'Exam date')}</label> <input type="date" id="exam" value="${S.exam}"></p>${st && todo.length / st > 12 ? `<p class="trap">${L('Nhịp này hơn 12 bài mỗi tuần, khá gấp. Nếu dời được ngày thi thì nên dời.', 'This is more than 12 lessons a week, which is tight. Move the exam date if you can.')}</p>` : ''}
     <div class="sheet"><ol class="weeks">${weeks}</ol></div>
-    <section class="sect" id="bk" tabindex="-1"><h2>${L('Sao lưu tiến độ', 'Back up your progress')}</h2><p style="max-width:68ch">${L('Tiến độ nằm trong trình duyệt này. Xóa dữ liệu duyệt web là mất. Tải file sao lưu về để giữ lại hoặc mở trên máy khác.', 'Progress is kept in this browser. Clearing browsing data erases it. Download a backup file to keep it or open it on another device.')}</p><div class="row"><button class="btn" id="ex" type="button">${L('Tải file sao lưu', 'Download backup')}</button><button class="btn ghost" id="im" type="button">${L('Mở file sao lưu', 'Open a backup')}</button><button class="btn ghost" id="rs" type="button">${L('Xóa tiến độ', 'Erase progress')}</button><input type="file" id="fi" accept="application/json,.json" hidden></div></section>`);
+    <section class="sect" id="bk" tabindex="-1"><h2>${L('Sao lưu tiến độ', 'Back up your progress')}</h2><p style="max-width:68ch">${ME ? L('Tiến độ tự lưu vào tài khoản của bạn. File sao lưu là bản giữ thêm, không bắt buộc.', 'Your progress saves to your account automatically. A backup file is an extra copy and is optional.') : L('Tiến độ nằm trong trình duyệt này. Xóa dữ liệu duyệt web là mất. <a href="#/tai-khoan">Đăng nhập</a> để tự lưu và học tiếp trên máy khác, hoặc tải file sao lưu về giữ.', 'Progress is kept in this browser. Clearing browsing data erases it. <a href="#/tai-khoan">Log in</a> to save it automatically and continue on another device, or download a backup file.')}</p><div class="row"><button class="btn" id="ex" type="button">${L('Tải file sao lưu', 'Download backup')}</button><button class="btn ghost" id="im" type="button">${L('Mở file sao lưu', 'Open a backup')}</button><button class="btn ghost" id="rs" type="button">${L('Xóa tiến độ', 'Erase progress')}</button><input type="file" id="fi" accept="application/json,.json" hidden></div></section>`);
   $('#exam').onchange = e => { S.exam = e.target.value; save(); plan(); $('#exam').focus(); };
   $('#ex').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'dauvet', ...S })], { type: 'application/json' })); a.download = `dau-vet-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
   $('#im').onclick = () => $('#fi').click();
   $('#fi').onchange = async e => {
     let o; try { o = JSON.parse(await e.target.files[0].text()); } catch {} e.target.value = '';
     if (o?.app !== 'dauvet') return ask(L('File này không phải bản sao lưu của Dấu Vết. Chọn file có tên bắt đầu bằng “dau-vet”.', 'This file is not a Dấu Vết backup. Choose a file whose name starts with “dau-vet”.'), L('Đã hiểu', 'Got it'));
-    if (await ask(L('Mở file sẽ thay toàn bộ tiến độ hiện có trong trình duyệt này.', 'Opening the file replaces all progress in this browser.'), L('Thay tiến độ', 'Replace progress'), true)) { S = { ...clean(o), lang: S.lang }; save(); theme(); plan(); }
+    if (await ask(ME ? L('Mở file sẽ thay toàn bộ tiến độ hiện có, cả trong tài khoản.', 'Opening the file replaces all current progress, including in your account.') : L('Mở file sẽ thay toàn bộ tiến độ hiện có trong trình duyệt này.', 'Opening the file replaces all progress in this browser.'), L('Thay tiến độ', 'Replace progress'), true)) { S = { ...clean(o), lang: S.lang }; save(); theme(); plan(); }
   };
-  $('#rs').onclick = async () => { if (await ask(L('Xóa toàn bộ tiến độ, kết quả thi thử và thẻ đã học? Không khôi phục được nếu chưa tải file sao lưu.', 'Erase all progress, mock exam results and flashcards? This cannot be undone unless you have downloaded a backup.'), L('Xóa tiến độ', 'Erase progress'), true)) { S = clean({ theme: S.theme, lang: S.lang }); save(); plan(); } };
+  $('#rs').onclick = async () => { if (await ask(ME ? L('Xóa toàn bộ tiến độ, kết quả thi thử và thẻ đã học, cả trong tài khoản? Không khôi phục được nếu chưa tải file sao lưu.', 'Erase all progress, mock exam results and flashcards, including in your account? This cannot be undone unless you have downloaded a backup.') : L('Xóa toàn bộ tiến độ, kết quả thi thử và thẻ đã học? Không khôi phục được nếu chưa tải file sao lưu.', 'Erase all progress, mock exam results and flashcards? This cannot be undone unless you have downloaded a backup.'), L('Xóa tiến độ', 'Erase progress'), true)) { S = clean({ theme: S.theme, lang: S.lang }); save(); plan(); } };
   if (sec) { $('#bk').scrollIntoView(); $('#bk').focus({ preventScroll: true }); return true; }
 }
 
@@ -353,13 +357,13 @@ $('.skip').onclick = e => { e.preventDefault(); main.focus(); };
 // Bấm lại đúng mục đang mở (ví dụ Luyện đề khi đang làm dở một lượt) thì mở lại từ đầu mục đó.
 document.addEventListener('click', e => { const a = e.target.closest('a[href^="#/"]'); if (a && a.getAttribute('href') === location.hash) { e.preventDefault(); route(); } });
 document.addEventListener('keydown', e => { if (onKey && !$('#dlg').open && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) onKey(e); });
-addEventListener('pagehide', () => { if (S.run && timer) save(); });
+addEventListener('pagehide', () => { if (S.run && timer) save(true); });
 function route(first) {
   clearInterval(timer); timer = null; onKey = null; if ($('#dlg').open) $('#dlg').close();
   const [a = '', b, c] = location.hash.replace(/^#\/?/, '').split('/'), sec = a === 'bai' ? 'hoc' : a;
   $$('.nav a').forEach(x => { const on = x.dataset.r === sec; x.classList.toggle('on', on); if (on) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
   const nav = $('.nav'), on = $('.nav .on'); if (on) nav.scrollLeft = on.offsetLeft - nav.offsetLeft - 60;
-  const R = { '': home, hoc: () => learn(b), bai: () => lesson(b), luyen: () => practice(b), thi: () => b === 'lam' ? exam() : b === 'ket-qua' ? result(c) : mocks(), 'thuat-ngu': () => glossary(), 'lo-trinh': () => plan(b), 'ky-thi': about }, h = R[a] || nf;
+  const R = { '': home, hoc: () => learn(b), bai: () => lesson(b), luyen: () => practice(b), thi: () => b === 'lam' ? exam() : b === 'ket-qua' ? result(c) : mocks(), 'thuat-ngu': () => glossary(), 'lo-trinh': () => plan(b), 'ky-thi': about, 'tai-khoan': () => window.viewAccount ? viewAccount() : page(L('Tài khoản', 'Account'), `<p>${L('Đang tải…', 'Loading…')}</p>`) }, h = R[a] || nf;
   redraw = h; // màn hình nào có trạng thái riêng thì tự đặt lại redraw
   if (h() !== true) { scrollTo(0, 0); if (first !== true) main.focus({ preventScroll: true }); }
 }
