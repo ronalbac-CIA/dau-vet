@@ -101,13 +101,15 @@ function learn(dn) {
     : L('<h1>Bài học</h1><p class="lead">60 bài, mã số trùng với mục trong đề cương ISACA để bạn tra chéo với sách.</p>', '<h1>Lessons</h1><p class="lead">60 lessons numbered like the ISACA outline, so you can cross-check with your book.</p>');
   page(one ? nm(one) : L('Bài học', 'Lessons'), head + (one ? [one] : DOM).map(d => `<section class="sheet" style="margin-top:26px"><div class="sheet-h"><h2>${one ? L('Các bài trong domain', 'Lessons in this domain') : `<a href="#/hoc/${d.n}" style="color:inherit">D${d.n}. ${nm(d)}</a>`}</h2><span class="mute">${d.topics.filter(t => S.read[t.id]).length}/${d.topics.length} ${L('bài đã học', 'studied')}</span></div><table class="lead-sheet"><tbody>${rows(d)}</tbody></table></section>`).join('') + legend());
 }
+const clip = id => { const s = (window.CISA_VIDEO || {})[id]; if (!s) return ''; const d = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  return `<figure class="clip"><video controls playsinline preload="none" width="1280" height="720" poster="videos/${id}.jpg" src="videos/${id}.mp4" aria-label="${L('Clip bài giảng', 'Lesson video')}"></video><figcaption>${L(`Clip bài giảng, ${d}. Phụ đề tiếng Việt và tiếng Anh.`, `Lesson video, ${d}. Narrated in Vietnamese with English subtitles.`)}</figcaption></figure>`; };
 function lesson(id, sts = [{}, {}, {}]) {
   const t = TOP[id]; if (!t) return nf();
   redraw = () => lesson(id, sts);
   const i = TOPICS.indexOf(t), p = TOPICS[i - 1], n = TOPICS[i + 1], B = body(t);
   page(`${id} ${nm(t)}`, `<div class="lesson"><article>
     <p class="crumb"><a href="#/hoc/${t.d.n}">Domain ${t.d.n}: ${nm(t.d)}</a></p><h1>${nm(t)}</h1><p class="en" lang="en">${isEN() ? `Outline topic ${id}` : `${id}. ${t.t}`}</p>
-    <p class="read sum">${md(B.sum)}</p>
+    <p class="read sum">${md(B.sum)}</p>${clip(id)}
     <h2>${L('Kiến thức cần nắm', 'What you need to know')}</h2><ul class="read pts">${B.pts.map(x => `<li>${md(x)}</li>`).join('')}</ul>
     ${B.tb ? `<div class="scroll"><table><thead><tr>${B.tb.h.map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${B.tb.r.map(r => `<tr>${r.map((c, j) => `<td>${j ? esc(c) : `<b>${esc(c)}</b>`}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
     <h2>${L('Kiểm toán viên xem gì', 'What the auditor looks at')}</h2><ul class="read pts">${B.look.map(x => `<li>${md(x)}</li>`).join('')}</ul>

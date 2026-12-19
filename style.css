@@ -136,3 +136,5 @@ dialog{border:1px solid var(--rule);border-top:5px solid var(--red);background:v
 
 .seg{display:flex!important;gap:0!important;border:1px solid var(--act);border-radius:4px;overflow:hidden}.seg button{flex:1;min-height:44px;border:0;background:none;color:var(--act);font:600 16px var(--ui);cursor:pointer}.seg [aria-pressed=true]{background:var(--act);color:var(--on-act)}.seg button:focus-visible{outline-offset:-4px}
 .note{max-width:640px;background:var(--okbg);border:1px solid var(--rule);padding:12px 16px}.bad{color:var(--red)}
+
+.clip{margin:22px 0 0;max-width:760px}.clip video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:var(--green);border:1px solid var(--rule)}.clip figcaption{font-size:14px;color:var(--mute);padding-top:6px}

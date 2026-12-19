@@ -1,10 +1,11 @@
 // Kiểm tra dữ liệu: node tools/check.mjs
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'data');
 globalThis.window = globalThis;
 for (let n = 1; n <= 5; n++) for (const f of ['d', 'en']) (0, eval)(readFileSync(join(dir, `${f}${n}.js`), 'utf8'));
+(0, eval)(readFileSync(join(dir, 'videos.js'), 'utf8'));
 const err = [], seen = new Map(), terms = new Map(); let q = 0, longest = 0, t = 0;
 const want = { 1: [4, 6], 2: [7, 4], 3: [4, 4], 4: [11, 5], 5: [9, 6] };
 // Bản tiếng Anh phải khớp từng mục với bản tiếng Việt và không còn sót chữ Việt.
@@ -41,6 +42,9 @@ for (const d of CISA.domains) {
     }
   }
 }
+const ids = new Set(CISA.domains.flatMap(d => d.topics.map(x => x.id)));
+for (const [id, sec] of Object.entries(CISA_VIDEO)) if (!ids.has(id) || !(sec > 60 && sec < 600) || ['mp4', 'jpg'].some(e => !existsSync(join(dir, '..', 'videos', `${id}.${e}`)))) err.push(`Clip ${id} sai hoặc thiếu file`);
+console.log(`${Object.keys(CISA_VIDEO).length} clip.`);
 console.log(`${t} bài, ${q} câu, ${terms.size} thuật ngữ. Đáp án đúng dài nổi bật: ${longest}/${q}`);
 if (err.length) { console.error(err.join('\n')); process.exit(1); }
 console.log('Dữ liệu hợp lệ.');
