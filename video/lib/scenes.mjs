@@ -1,7 +1,7 @@
 // Các kiểu cảnh dùng chung và hàm build(id, kịch bản). Kịch bản nằm ở scripts/d1..d5.mjs.
 // Nhịp trong kịch bản: [tiếng Việt, tiếng Anh, n] với n là tổng số mục đã hiện khi hết nhịp (mặc định: mỗi nhịp thêm một mục).
-// marks: [[mục, nhịp, "x" | "v"], …] gạch chéo hoặc đánh dấu một mục từ nhịp đó.
-import { C, W, anim, text, box, wrap, warnings } from "./engine.mjs";
+// marks: [[mục, nhịp, "x" | "v" | "!"], …] từ nhịp đó: gạch chéo, đánh dấu, hoặc tô đỏ (cột đối chiếu) một mục.
+import { C, W, anim, text, box, wrap, warnings, font } from "./engine.mjs";
 import { tick, cross, line, arrow, heading, cards, question, lesson, topic, EN, BOTTOM } from "./kit.mjs";
 import { say, unknown } from "./say.mjs";
 
@@ -119,13 +119,14 @@ export const versus = ({ h, cols, each, beats, marks = [], label }) => {
     cols.forEach((c, i) => {
       const first = k, p = each ? Math.max(...c.r.map((_, j) => a(first + j))) : a(i), x = 80 + i * (w + gap), mk = marks.find(([m, b]) => m === i && bi >= b); k += c.r.length; if (p <= 0) return;
       const live = each ? c.r.some((_, j) => now(first + j)) : now(i);
-      ctx.save(); ctx.globalAlpha = p; ctx.translate(0, Y - 150); box(ctx, x, 150, w, H, { stroke: mk || live ? C.act : C.line, lineWidth: mk || live ? 3 : 2, fill: mk ? C.ok : C.card });
+      ctx.save(); ctx.globalAlpha = p; ctx.translate(0, Y - 150); box(ctx, x, 150, w, H, { stroke: mk?.[2] === "!" ? C.red : mk || live ? C.act : C.line, lineWidth: mk || live ? 3 : 2, fill: mk?.[2] === "!" ? C.redbg : mk ? C.ok : C.card });
       icon(ctx, c.icon, x + 20, 166, 86); const [hl, hz] = fitText(ctx, c.h, w - 140, 2, [31, 28, 25, 22, 20]); hl.forEach((l, q) => text(ctx, l, x + 122, 218 + (q - (hl.length - 1) / 2) * hz * 1.2, { size: hz, weight: 700 }));
       line(ctx, x + 20, 268, x + w - 20, 268, { color: C.line, w: 3 });
       let y = 314;
       c.r.forEach((s, j) => { const rp = each ? a(first + j) : 1, [ls, z] = fitText(ctx, s, w - 66, 3, Z, 600); ctx.save(); ctx.globalAlpha = p * rp; box(ctx, x + 22, y - 10, 11, 11, { fill: C.red, stroke: null, r: 0 }); ls.forEach((l, q) => text(ctx, l, x + 46, y + 2 + q * z * 1.25, { size: z, weight: 600 })); ctx.restore(); y += ls.length * z * 1.25 + G; });
       if (y - G > 586) warnings.add("cột quá dài: " + c.h);
-      ctx.restore(); if (mk) tick(ctx, x + w - 56, 132, 60, C.red, bi === mk[1] ? anim(t, 0.4, 0.6) : 1);
+      if (mk && mk[2] !== "!") tick(ctx, x + w - 56, 132, 60, C.red, bi === mk[1] ? anim(t, 0.4, 0.6) : 1);
+      ctx.restore();
     });
   });
 };
@@ -144,11 +145,13 @@ export const stack = ({ h, items, beats, down, marks = [], label }) => scene(lab
 });
 
 // Trục thời gian. items: { at, t, sub?, c? } là mốc; { a, b, t, c? } là khoảng. Vị trí từ 0 đến 1.
-export const time = ({ h, items, beats, label }) => { let lane = 0; items.forEach((m) => { if (m.a != null) m.lane = lane++; }); return scene(label ?? h, items.length, beats, (ctx, a, bi, t, now) => {
-  heading(ctx, h); const X = (v) => 110 + v * 1040, y = 440; arrow(ctx, 70, y, 1215, y, { w: 5 });
+export const time = ({ h, items, beats, label }) => { const ends = []; // dải nối tiếp nhau nằm cùng hàng, chồng giờ thì lên hàng trên
+  items.forEach((m) => { if (m.a != null) { let k = ends.findIndex((b) => m.a >= b); if (k < 0) k = ends.length; ends[k] = m.b; m.lane = k; } });
+  if (ends.length > 3) warnings.add("trục thời gian quá ba hàng"); let seen = []; return scene(label ?? h, items.length, beats, (ctx, a, bi, t, now) => {
+  heading(ctx, h); const X = (v) => 110 + v * 1040, y = 440; seen = []; arrow(ctx, 70, y, 1215, y, { w: 5 });
   items.forEach((m, i) => {
     const p = a(i); if (p <= 0) return; const col = C[m.c] ?? C.act;
-    if (m.at != null) { line(ctx, X(m.at), y - 20, X(m.at), y + 20, { color: col, w: 7, alpha: p }); if (m.icon) icon(ctx, m.icon, X(m.at) - 34, y - 100, 68, p); const [ls, z] = fitText(ctx, m.t, 230, 2, [25, 23, 21, 19]); ls.forEach((l, k) => text(ctx, l, X(m.at), y + 54 + k * z * 1.2, { size: z, weight: 700, color: col, align: "center", alpha: p })); if (m.sub) text(ctx, m.sub, X(m.at), y + 54 + ls.length * z * 1.2, { size: 19, color: C.soft, align: "center", alpha: p }); }
+    if (m.at != null) { line(ctx, X(m.at), y - 20, X(m.at), y + 20, { color: col, w: 7, alpha: p }); if (m.icon) icon(ctx, m.icon, X(m.at) - 34, y - 100, 68, p); const [ls, z] = fitText(ctx, m.t, 230, 2, [25, 23, 21, 19]); ctx.font = font(z, 700); const hw = Math.max(...ls.map((l) => ctx.measureText(l).width)) / 2; if (seen.some(([x, q]) => Math.abs(x - X(m.at)) < q + hw + 8)) warnings.add(`nhãn "${m.t}" đè nhãn khác`); seen.push([X(m.at), hw]); ls.forEach((l, k) => text(ctx, l, X(m.at), y + 54 + k * z * 1.2, { size: z, weight: 700, color: col, align: "center", alpha: p })); if (m.sub) text(ctx, m.sub, X(m.at), y + 54 + ls.length * z * 1.2, { size: 19, color: C.soft, align: "center", alpha: p }); }
     else { const yy = y - 172 - m.lane * 78, x1 = X(m.a), x2 = x1 + (X(m.b) - x1) * p; box(ctx, x1, yy, Math.max(2, x2 - x1), 58, { fill: m.c === "red" ? C.redbg : C.ok, stroke: col, lineWidth: 3, r: 2 }); line(ctx, X(m.a), yy + 58, X(m.a), y - 4, { color: col, w: 2, dash: [5, 6], alpha: p }); line(ctx, x2, yy + 58, x2, y - 4, { color: col, w: 2, dash: [5, 6], alpha: p }); const [ls, z] = fitText(ctx, m.t, X(m.b) - x1 - 16, 2, [25, 22, 20, 18]); ls.forEach((l, k) => text(ctx, l, (X(m.a) + X(m.b)) / 2, yy + 38 - (ls.length - 1) * z * 0.6 + k * z * 1.1, { size: z, weight: 700, color: col, align: "center", alpha: p })); }
   });
 }); };

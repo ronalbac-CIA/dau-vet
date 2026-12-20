@@ -2,7 +2,6 @@
 // Phát triển từ YLE-Prep/video/lib/engine.mjs. Mỗi nhịp (beat): { vi, en, say?, after?, hold? }; say là cách viết để máy đọc đúng, phụ đề vẫn dùng vi.
 import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
 import ffmpegPath from "ffmpeg-static";
-import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
 import { spawn, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -106,29 +105,6 @@ function drawSubtitle(ctx, b, t) {
 
 // ---------- giọng đọc ----------
 const VOICES = { T: { name: "vi-VN-HoaiMyNeural", rate: "-4%" }, M: { name: "vi-VN-NamMinhNeural", rate: "-4%" } };
-// Máy chủ giọng đọc hay ngắt giữa chừng: chỉ ghi file khi nhận đủ, bỏ kết nối treo quá 30 giây, thử lại nhiều lần.
-function speakOnce(str, file, v) {
-  return new Promise((res, rej) => {
-    const tts = new MsEdgeTTS(), buf = [];
-    const end = (e) => { clearTimeout(timer); try { tts.close(); } catch {} e ? rej(e) : res(); };
-    const timer = setTimeout(() => end(new Error("quá 30 giây")), 30000);
-    tts.setMetadata(v.name, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3).then(() => {
-      const { audioStream } = tts.toStream(str, { rate: v.rate });
-      audioStream.on("data", (d) => buf.push(d));
-      audioStream.on("error", end);
-      audioStream.on("end", () => { const b = Buffer.concat(buf); if (b.length < 1000) return end(new Error("không có tiếng")); fs.writeFileSync(file, b); end(); });
-    }).catch(end);
-  });
-}
-async function speak(str, file, v) {
-  const safe = str.replace(/&/g, " và ").replace(/[<>]/g, " ").replace(/\s+/g, " ").trim();
-  for (let k = 1; ; k++) {
-    try { return await speakOnce(safe, file, v); } catch (e) {
-      if (k >= 15) throw new Error(`Không lấy được giọng đọc "${str.slice(0, 50)}…": ${e?.message || e}`);
-      await new Promise((r) => setTimeout(r, Math.min(8000, 1000 * k)));
-    }
-  }
-}
 // Tải trước mọi câu còn thiếu, 3 câu một lúc.
 const voiceOf = (beat) => {
   const v = VOICES[beat.voice ?? "T"], spoken = beat.say ?? beat.vi;
@@ -136,8 +112,9 @@ const voiceOf = (beat) => {
 };
 async function fetchVoices(lesson, audioDir) {
   const todo = lesson.scenes.flatMap((s) => s.beats).filter((b) => b.vi).map(voiceOf).filter((x) => !fs.existsSync(path.join(audioDir, x.name)));
-  let done = 0; const n = todo.length;
-  await Promise.all([0, 1, 2].map(async () => { for (let x; (x = todo.shift()); ) { await speak(x.spoken, path.join(audioDir, x.name), x.v); console.log(`giọng đọc ${++done}/${n}`); } }));
+  const list = [...new Map(todo.map((x) => [x.name, { text: x.spoken.replace(/&/g, " và ").replace(/[<>]/g, " ").replace(/\s+/g, " ").trim(), file: path.join(audioDir, x.name), voice: x.v.name, rate: x.v.rate }])).values()];
+  if (!list.length) return;
+  await new Promise((res, rej) => { const p = spawn("python", [path.join(import.meta.dirname, "..", "voices.py")], { stdio: ["pipe", "inherit", "inherit"] }); p.on("error", rej); p.on("close", (k) => (k ? rej(new Error("tải giọng đọc lỗi, chạy lại để tải tiếp")) : res())); p.stdin.end(JSON.stringify(list)); });
 }
 function duration(file) {
   // ffmpeg đôi khi không khởi động được khi máy đang bận: thử lại vài lần
@@ -241,6 +218,7 @@ export async function render(lesson, outDir, mp4) {
   return { mp4, total };
 }
 
+export const ready = (lesson, outDir) => lesson.scenes.flatMap((s) => s.beats).filter((b) => b.vi).every((b) => fs.existsSync(path.join(outDir, "..", "_audio", voiceOf(b).name)));
 export async function voices(lesson, outDir) { const d = path.join(outDir, "..", "_audio"); fs.mkdirSync(d, { recursive: true }); await fetchVoices(lesson, d); }
 // Vẽ thử mọi nhịp với thời lượng ước lượng để bắt cảnh báo bố cục, không cần giọng đọc. dir: lưu ảnh nếu có.
 export function probe(lesson, dir) {

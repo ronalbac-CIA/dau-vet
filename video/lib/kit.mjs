@@ -69,7 +69,7 @@ export function question({ q, order, ask, wait = 8, answer, why }) {
         ctx.restore(); y += 42;
       }
       y += 4;
-      const w = 800, h = Math.min(82, (BOTTOM - 8 - y) / 4 - 10);
+      const w = 800, h = Math.min(82, (558 - y) / 4 - 10);
       order.forEach((o, i) => {
         const yy = y + i * (h + 10), aa = bi ? 1 : anim(t, 0.3 + i * 0.12, 0.4), done = bi >= ansAt, good = done && i === right;
         box(ctx, 80, yy, w, h, { fill: good ? C.ok : C.card, stroke: good ? C.act : C.line, lineWidth: good ? 3 : 2, alpha: aa * (done && !good ? 0.6 : 1) });
